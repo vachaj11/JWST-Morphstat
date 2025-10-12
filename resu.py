@@ -62,8 +62,9 @@ def get_galaxies_filter(galaxies, filt):
     """Gets galaxies with a specified filter."""
     gals = []
     galaxies_full = copy.deepcopy(galaxies)
+    filt = filt if type(filt) is list else [filt]
     for g in galaxies_full:
-        gf = get_galaxy_entry(galaxies_full, g["name"], fil_names=[filt])
+        gf = get_galaxy_entry(galaxies_full, g["name"], fil_names=filt)
         if gf is not None:
             gals.append(gf)
     return gals

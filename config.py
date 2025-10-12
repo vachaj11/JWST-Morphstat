@@ -89,3 +89,27 @@ dict_paths = {
 # Some default values of ad hoc paths
 def_image_path = "../statmorph_images_filtered/name.png"
 def_dict_in = "dict_in/dictionary_full.json"
+
+
+# BACKGROUND LOGIC - DO NOT MODIFY
+# ================================
+def reload_config(path):
+    """Reloads this config file from specified other source.
+    This is the very opposite of a sanitised input and the imported config file can trivially execute arbitrary code. So beware.
+    """
+    import importlib
+    import sys
+    from pathlib import Path
+
+    path = Path(path)
+    sys.path.insert(1, path.parent.absolute())
+    name = path.stem
+    if name in sys.modules:
+        module = importlib.reload(sys.modules[name])
+    else:
+        module = importlib.import_module(name)
+    objects = vars(module)
+    for v, o in objects.items():
+        if v[0] != "_" and v != "reload_config":
+            globals()[v] = o
+    sys.path.pop(1)

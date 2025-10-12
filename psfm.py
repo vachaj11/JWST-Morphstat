@@ -89,7 +89,7 @@ def get_psf(name, scale=g_scale, angle=None):
 def rotate_psf(psf, angle):
     """Rotate psf (counterclockwise) by the specified angle"""
     if angle is not None:
-        psf = scipu.ndimage.rotate(psf, angle)
+        psf = scipy.ndimage.rotate(psf, angle)
         psf /= np.sum(psf)
     return psf
 
