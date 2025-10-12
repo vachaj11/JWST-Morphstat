@@ -47,7 +47,12 @@ class galaxy:
             corresponding to each of the filters.
         psf_res (float or None): Target resolution (in kiloparsecs) in which
             all the calculations are to be undertaken. If `None` no adjustions
-            are made.
+            are made. (In recent version also of the form (list): List
+            consisting of 1) the target psf the data is to be converted to
+            have at the original scale 2) size of one pixel of the target psf
+            in kpc 3) width of the target psf in kpc.)
+        fil_info (list or None): List of dictionaries holding information
+            about imaging in each filter.
 
     Attributes:
         name (str): Name of the galaxy.
@@ -62,9 +67,11 @@ class galaxy:
             in the frames.
         target_flag (int): Flag noting whether targets identified in each of
             the frames are overlapping. (0 - good, 1-3 - increasingly bad)
+        fil_info (list or None): List of dictionaries holding information
+            about imaging in each filter.
     """
 
-    def __init__(self, name, info, filters, fitss, psf_res=None):
+    def __init__(self, name, info, filters, fitss, psf_res=None, fil_info=None):
         """Initiates the class, stores input parameters/data and undertakes
         all the calculations of resolution-adjustions, segmentation
         maps, statmorph, etc.
@@ -73,13 +80,14 @@ class galaxy:
         self.info = info
         self.name = name
         self.filters = filters
+        self.fil_info = fil_info
         self.pixel_size = psfm.get_pixel_size(self.info["ZBEST"])
-        self.frames = self.get_frames(self.filters, self.fitss)
+        self.frames = self.get_frames(self.filters, self.fitss, self.fil_info)
         if psf_res is not None:
             for f in self.frames:
                 f.adjust_resolution(psf_res, self.pixel_size)
         for f in self.frames:
-            f.calc_frames(centre=self.info.get("Centre"))
+            f.calc_frames(centre=self.info.get("TAR pos"))
         self.target_flag = self.target_test(self.frames)
         if psf_res is None:
             self.update_frame_masks()
@@ -87,7 +95,7 @@ class galaxy:
         for f in self.frames:
             f.calc_stmo()
 
-    def get_frames(self, filters, fitss):
+    def get_frames(self, filters, fitss, fil_info=None):
         """Calculates :obj:`frames` objects from provided fits data.
 
         For each filter and corresponding fits data obtains internal
@@ -101,6 +109,8 @@ class galaxy:
             filters (list of str): List of filter names.
             fitts (list of astropy.io.fits.HDUList): List of fits files corresponding to
                 each of the filters.
+        fil_info (list or None): List of dictionaries holding information
+            about imaging in each filter.
 
         Returns:
             list: List of internal representations of frames given by the
@@ -108,8 +118,10 @@ class galaxy:
         """
         if len(filters) == len(fitss):
             frames = []
+            if fil_info is None or len(fil_info) != len(filters):
+                fil_info = [dict() for f in filters]
             for i in range(len(filters)):
-                frames.append(frame(filters[i], fitss[i]))
+                frames.append(frame(filters[i], fitss[i], fil_info[i]))
             return frames
         else:
             warnings.warn(
@@ -237,10 +249,13 @@ class frame:
     Args:
         name (str): Name of the filter the frame was taken with.
         fits (astropy.io.fits.HDUList: Fits file corresponding the to image.
+        info (dict): Dictionary holding properties of the imaging.
+
 
     Attributes:
         name (str): Name of the filter the frame was taken with.
         fits (astropy.io.fits.HDUList): Fits file corresponding the to image.
+        info (dict): Dictionary holding properties of the imaging.
         data (numpy.array or similar): Data array contained in the fits file.
         psf (numpy.array or None): The point spread function corresponding to
             the filter. None if no psf was able to be obtained.
@@ -278,12 +293,14 @@ class frame:
         bg_std (float): Standard deviation of the background.
     """
 
-    def __init__(self, name, fits):
+    def __init__(self, name, fits, info):
         """Initiates the class and stores all of the initially provided data."""
         self.name = name
         self.fits = fits
+        self.info = info
         self.data = self.fits[0].data
-        self.psf = psfm.get_psf(self.name)
+        self.psf_angle = self.info.get("psf_angle")
+        self.psf = psfm.get_psf(self.name, angle=self.psf_angle)
         self.adjustment = None
         self.flag_seg = 0
 
@@ -329,7 +346,9 @@ class frame:
         if self.psf is not None:
             if type(psf) == list:
                 fin_fwhm = psf[2] / pixel_size
-                kernel = psfm.get_conv_kernel(self.psf, psf[0], pixel_size / psf[1])
+                kernel = psfm.get_conv_kernel(
+                    self.psf, psfm.rotate(psf[0], self.psf_angle), pixel_size / psf[1]
+                )
             else:
                 warnings.warn(
                     f"Generating kernel for psf transformation failed, using Gaussian approximation instead."
@@ -407,6 +426,8 @@ class frame:
         # legacy method
         # sigma_clip = SigmaClip(sigma=3.0, maxiters=10)
         # threshold = detect_threshold(data, nsigma=8.0, sigma_clip=sigma_clip)
+        if (v := self.info.get("TAR pos")) is not None:
+            centre = v
         agr = int(self.name[1:-1]) < 150 and not self.adjustment
         cmax = seg.find_max(data, start=centre)
         threshold = seg.find_threshold(data, cmax, agr)

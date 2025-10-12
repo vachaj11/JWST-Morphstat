@@ -157,8 +157,9 @@ def calculate_stmo(galaxy, psf_res=None):
     """
     info = galaxy["info"]
     name = galaxy["name"]
+    fil_info = galaxy.get("fileInfo")
     filters, fitss = get_fitss(galaxy)
-    gdata = stmo.galaxy(name, info, filters, fitss, psf_res=psf_res)
+    gdata = stmo.galaxy(name, info, filters, fitss, psf_res=psf_res, fil_info=fil_info)
     return gdata
 
 
@@ -273,11 +274,14 @@ def get_galaxy_data(galaxy):
     gald["filters"] = galaxy.filters
     gald["info"] = galaxy.info
     gald["info"]["_flag_target"] = galaxy.target_flag
+    fil_info = []
     frames = []
     for frame in galaxy.frames:
         data = get_frame_data(frame, galaxy)
         frames.append(data)
+        fil_info.append(frame.info)
     gald["frames"] = frames
+    gald["fileInfo"] = fil_info
     return gald
 
 

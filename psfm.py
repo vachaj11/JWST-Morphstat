@@ -24,6 +24,7 @@ import warnings
 import astropy
 import matplotlib.pyplot as plt
 import numpy as np
+import scipy
 from astropy.convolution import Gaussian2DKernel, convolve
 from astropy.cosmology import LambdaCDM
 from astropy.modeling import fitting, models
@@ -47,7 +48,7 @@ calculated_fwhms = config.psf_fwhm_sizes
 g_scale = 1
 
 
-def get_psf(name, scale=g_scale):
+def get_psf(name, scale=g_scale, angle=None):
     """Tries to get psf of the frame.
 
     Based on the filter's name tries to obtain the point spread function
@@ -76,12 +77,21 @@ def get_psf(name, scale=g_scale):
             psf /= np.nansum(psf)
             if scale != 1:
                 psf = scale_psf(psf, 1 / scale)
+            rotate_psf(psf, angle)
             return psf
         else:
             return None
     except:
         warnings.warn(f"Haven't found psf for filter {name}.")
         return None
+
+
+def rotate_psf(psf, angle):
+    """Rotate psf (counterclockwise) by the specified angle"""
+    if angle is not None:
+        psf = scipu.ndimage.rotate(psf, angle)
+        psf /= np.sum(psf)
+    return psf
 
 
 def get_psf_fwhm(name, psf=None, show_fit=False):

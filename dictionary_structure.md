@@ -11,24 +11,27 @@ Example of the latter can be seen bellow for a single source `U4_17483` with ima
     	        "######": "Unique name of the source",
                 "name": "U4_17483",
                 
-                "######": "Names of filters in which imaging of the source is available.",
+                "######": "Names of filters in which imaging of the source is available",
                 "filters": [
                     "F090W",
                     "F444W"
                 ],
                 
-                "######": "Paths to fits files corresponding to imaging in available filters.",
+                "######": "Paths to fits files corresponding to imaging in available filters",
                 "files": [
                     "high_z_high_m_low_sfr_small/U4_17483_JWST_NIRCAM_F090W_cutout_6.0_arcsec.GAB.fits",
                     "high_z_high_m_low_sfr_small/U4_17483_JWST_NIRCAM_F444W_cutout_6.0_arcsec.GAB.fits"
                 ],
                 
-                "######": "Various general information about the source.",
+                "######": "Various general information about the source",
                 "info": {
                     "####": "Best redshift estimate",
                     "ZBEST": 2.327,
                     
-                    "####": "(Optional) Coordinates of the source, used only for identification of duplicates.",
+                    "####": "(Optional) Position of target within image",
+                    "TAR pos": [125, 125],
+                    
+                    "####": "(Optional) Coordinates of the source, used only for identification of duplicates",
                     "RA": 34.23394999999999,
                     "DEC": -5.217676944444444,
                     
@@ -54,7 +57,22 @@ Example of the latter can be seen bellow for a single source `U4_17483` with ima
                     "VDW12_H_N": -99.0,
                     "VDW12_H_Q": -99.0,
                     "VDW12_H_PA": -999.0
-                }
+                },
+                
+                "######": "(Optional) Various information about imaging in each filter",
+                "fileInfo": [
+                    {
+                        "####": "Position of target within image (overwrites value in `info`)",
+                        "TAR pos": [122, 124],
+                        
+                        "####": "Angle by which psf is rotate w.r.t. the image",
+                        "psf_angle": 87.4
+                    },
+                    {
+                        "TAR pos": [126, 125],
+                        "psf_angle": 87.6
+                    },
+                ]
             }
         ]
     }

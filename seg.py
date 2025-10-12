@@ -114,7 +114,7 @@ def find_max(data, start=None):
     maxed = False
     data = convolution(data, 2)
     if start is not None:
-        pos = start
+        pos = tuple(start)
     else:
         pos = (int(data.shape[0] / 2), int(data.shape[1] / 2))
     if data[pos] == 0:
