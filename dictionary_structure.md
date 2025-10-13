@@ -77,7 +77,7 @@ Example of the latter can be seen bellow for a single source `U4_17483` with ima
         ]
     }
 
-And bellow, example of source `U4_36568` with imaging in `F277W` shows the most minimal functional input that can be provided.  
+And bellow, example of source `U4_36568` with imaging in `F277W` shows the most minimal functional input that can be provided.
 
     {
         "galaxies": [
@@ -110,7 +110,7 @@ Each element in the list under the key `"galaxies"` represents one galaxy and in
   - `"_flag_rfw_M"` - Flag indicating whether the selected filter for the galaxy has medium width rather than being wide. (0 - wide, 1 - medium)
   - `"_e"` - Recalculated (1-e) value of HST Sersic fit ellipticity to match the statmorph value
   - `"_t"` - Recalculated (±90 degrees to radians) value of HST Sersic fit position to match the statmorph value
-- `"frames"` - list of dictionaries, one for each filter (named in `"filters"); each dictionary includes calculated statmorph parameters, and furthermore added entries:
+- `"frames"` - list of dictionaries, one for each filter (named in `"filters"`); each dictionary includes calculated statmorph parameters (described in corresponding [API documentation](https://statmorph.readthedocs.io/en/latest/api.html)), and furthermore added entries:
   - `"_name"` - Name of the filter.
   - `"_wavelength"` - Wavelength of the filter.
   - `"_mask_size"` - Size of the mask applied to the image in no. of pixels.
