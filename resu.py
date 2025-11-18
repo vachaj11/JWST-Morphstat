@@ -328,7 +328,7 @@ def get_filter_or_avg(galaxy, value, filt="avg"):
                 if type(f) == list and len(f) == len(galaxy["filters"]):
                     if type(f[i]) == dict and value in f[i].keys():
                         val = float(f[i][value])
-        if val is not None:
+        if val is not None and np.isfinite(val):
             val = val / len(galaxy["filters"])
             return lmap(val)
     if filt[:3] == "rfw":
@@ -587,7 +587,7 @@ def get_rfw_difference(rfw, galaxies, M_mul, bad_add=True, rang=(0.5, 5)):
             v_i = int(f[1:-1]) / 100
             if v_i <= rang[0] or v_i >= rang[1]:
                 diffs.append((abs(v_r - v_i) / v_r + 1) * 1000)
-            elif f[-1:] == "W":
+            elif f[-1:] in {"W", "w"}:
                 diffs.append(abs(v_r - v_i) / v_r)
             else:
                 diffs.append(M_mul * abs(v_r - v_i) / v_r)

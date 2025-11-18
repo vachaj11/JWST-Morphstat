@@ -30,7 +30,7 @@ plt.rcParams.update(
 )
 
 
-def rem_bad_outliers(data, sig=5):
+def rem_bad_outliers(data, sig=5, silent = True):
     """Removes data from the set that are more than n-sigma out.
 
     Finds outliers in data[0] values and removes them (as well as
@@ -39,27 +39,28 @@ def rem_bad_outliers(data, sig=5):
     """
     datan = np.array(data[0])
     datan = datan[datan != np.array(None)]
-    mean = np.mean(datan)
-    std = np.std(datan)
+    mean = np.nanmean(datan)
+    std = np.nanstd(datan)
     ind = []
     for i in range(len(data[0])):
         if (
             data[0][i] is None
+            or not np.isfinite(data[0][i])
             or data[0][i] - mean < -sig * std
             or data[0][i] - mean > sig * std
         ):
             ind.append(i)
     ind.reverse()
-    if ind:
+    if ind and not silent:
         warnings.warn(
             f"found and removed the following {len(ind)} very bad (>{sig} sigma) outliers in the data:"
         )
     for dat in data:
         for i in ind:
-            if type(dat[i]) == str:
+            if type(dat[i]) == str and not silent:
                 print(dat[i], end=", ")
             dat.pop(i)
-    if ind:
+    if ind and not silent:
         print()
     return tuple(data)
 
@@ -289,7 +290,12 @@ def plot_hist_comp(
         lisf = rem_bad_outliers([lis])[0]
         listn = np.array(lisf)
         valsn = listn[listn != np.array(None)]
-        bins = np.histogram(valsn, bins)[1]
+        if type(bins) == float:
+            if valsn.any():
+                bins = max(1,round((np.nanmax(valsn)-np.nanmin(valsn))/bins))
+            else:
+                bins = 1
+        bins = np.histogram(valsn[np.isfinite(valsn)], bins)[1]
     for galaxies in gals_list:
         vals = []
         valsg = []
@@ -299,6 +305,8 @@ def plot_hist_comp(
                 vals.append(val)
                 valsg.append(g["name"])
         vals = rem_bad_outliers([vals, valsg])[0]
+        if type(bins) == float:
+            bins = max(1,round((np.nanmax(vals)-np.nanmin(vals))/bins))
         if filt:
             lab = f"filter {filt} ({len(vals)})"
         else:
@@ -339,9 +347,12 @@ def plot_smooth_comp(gals_list, value, filt="avg", pdf=False, nsig=25, axis=None
                 valf[g["name"]] = val
     uval, unam = rem_bad_outliers([list(valf.values()), list(valf.keys())])
     valf = {unam[i]: uval[i] for i in range(len(uval))}
-    minx = min(uval)
-    maxx = max(uval)
-    sig = (maxx - minx) / nsig
+    minx = np.nanmin(uval) if uval else np.nan
+    maxx = np.nanmax(uval) if uval else np.nan
+    if type(nsig) == int:
+        sig = (maxx - minx) / nsig
+    else:
+        sig = nsig
     gaus = lambda x: 1 / (sig * np.sqrt(2 * np.pi)) * np.exp(-((x / sig) ** 2) / 2)
     x = np.linspace(minx, maxx, num=200)
     for galaxies in gals_list:
@@ -362,7 +373,10 @@ def plot_smooth_comp(gals_list, value, filt="avg", pdf=False, nsig=25, axis=None
         else:
             norm = nsig / (maxx - minx)
         for i in x:
-            y.append(sum([gaus(i - c) for c in vals]) / norm)
+            if norm:
+                y.append(sum([gaus(i - c) for c in vals]) / norm)
+            else:
+                y.append(np.nan)
         ax.plot(x, y, label=lab)
 
     if not pdf:
