@@ -53,6 +53,11 @@ class galaxy:
             in kpc 3) width of the target psf in kpc.)
         fil_info (list or None): List of dictionaries holding information
             about imaging in each filter.
+        add_central (float): Specifies whether an artificial point
+            source emission should be added to the image before statmorph
+            calculations. If 0, no emission is added. If 0<X<1, then
+            emission is added, such that it contributes X fraction of the
+            total source's luminosity.
 
     Attributes:
         name (str): Name of the galaxy.
@@ -71,7 +76,9 @@ class galaxy:
             about imaging in each filter.
     """
 
-    def __init__(self, name, info, filters, fitss, psf_res=None, fil_info=None):
+    def __init__(
+        self, name, info, filters, fitss, psf_res=None, fil_info=None, add_central=0
+    ):
         """Initiates the class, stores input parameters/data and undertakes
         all the calculations of resolution-adjustions, segmentation
         maps, statmorph, etc.
@@ -88,6 +95,8 @@ class galaxy:
                 f.adjust_resolution(psf_res, self.pixel_size)
         for f in self.frames:
             f.calc_frames(centre=self.info.get("TAR pos"))
+            if add_central:
+                f.add_emission(add_central)
         self.target_flag = self.target_test(self.frames)
         if psf_res is None:
             self.update_frame_masks()
@@ -300,7 +309,8 @@ class frame:
         self.info = info
         self.data = self.fits[0].data
         self.psf_angle = self.info.get("psf_angle")
-        self.psf = psfm.get_psf(self.name, angle=self.psf_angle)
+        self.psf = psfm.get_psf(self.name)
+        self.psf_rot = psfm.rotate_psf(self.psf, self.psf_angle)
         self.adjustment = None
         self.flag_seg = 0
 
@@ -317,9 +327,21 @@ class frame:
         self.target, self.mask = self.isolate(self.objects_seg, self.cmax)
         self.flag_corr = self.get_corr_flag(self.data)
 
+    def add_emission(self, fraction):
+        """Add point source emission to the centre of the source such that
+        its luminosity is `fraction` of the total source luminosity.
+        """
+        seg_flux = np.sum(self.data_sub * self.target)
+        psf_flux = seg_flux * fraction / (1 - fraction)
+        self.data_sub = psfm.add_arrays(
+            self.data_sub, self.psf_rot * psf_flux, self.cmax
+        )
+
     def calc_stmo(self):
         """Runs statmorph calculation and stores the result."""
-        self.stmo = self.get_stmo(self.data_sub, self.target, self.mask, psf=self.psf)
+        self.stmo = self.get_stmo(
+            self.data_sub, self.target, self.mask, psf=self.psf_rot
+        )
 
     def adjust_resolution(self, psf, pixel_size):
         """Adjust the resolution of the frame image and its psf based on
@@ -346,9 +368,7 @@ class frame:
         if self.psf is not None:
             if type(psf) == list:
                 fin_fwhm = psf[2] / pixel_size
-                kernel = psfm.get_conv_kernel(
-                    self.psf, psfm.rotate(psf[0], self.psf_angle), pixel_size / psf[1]
-                )
+                kernel = psfm.get_conv_kernel(self.psf, psf[0], pixel_size / psf[1])
             else:
                 warnings.warn(
                     f"Generating kernel for psf transformation failed, using Gaussian approximation instead."
@@ -369,8 +389,9 @@ class frame:
             else:
                 self.adjustment = 0.0
             if kernel is not None:
+                kernel_rot = psfm.rotate_psf(kernel, self.psf_angle)
                 self.data = convolve(self.data, kernel)
-                self.psf = convolve(self.psf, kernel)
+                self.psf_rot = convolve(self.psf_rot, kernel)
             else:
                 warnings.warn(
                     f"Resolution of frame {self.name} is already lower than requested or other error prohibited generation of adjustion kernel."

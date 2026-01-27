@@ -12,6 +12,7 @@ by the visualisation methods in :obj:`vis`.
 
 import copy
 import json
+import re
 
 import cv2
 import numpy as np
@@ -43,8 +44,10 @@ def get_galaxy_entry(galaxies_full, gal_name, fil_names=None):
         if g["name"] == gal_name:
             ind = []
             for f in g["filters"]:
-                if fil_names is not None and f not in fil_names:
-                    ind.append(g["filters"].index(f))
+                if fil_names is not None:
+                    matching = [bool(re.fullmatch(fn, f)) for fn in fil_names]
+                    if not any(matching):
+                        ind.append(g["filters"].index(f))
             if len(ind) < len(g["filters"]):
                 ind.reverse()
                 for i in ind:
@@ -585,7 +588,7 @@ def get_rfw_difference(rfw, galaxies, M_mul, bad_add=True, rang=(0.5, 5)):
         diffs = []
         for f in filts:
             v_i = int(f[1:-1]) / 100
-            if v_i <= rang[0] or v_i >= rang[1]:
+            if v_i <= rang[0] or v_i >= rang[1] or f[0] not in {"f", "F"}:
                 diffs.append((abs(v_r - v_i) / v_r + 1) * 1000)
             elif f[-1:] in {"W", "w"}:
                 diffs.append(abs(v_r - v_i) / v_r)
@@ -646,6 +649,7 @@ def get_maximal_psf_width(galaxies, return_full=True, enforce_filter=None):
     """
     max_fwhm = 0.0
     psf_m = []
+    psf_i = []
     for g in galaxies:
         px_size = psfm.get_pixel_size(g["info"]["ZBEST"])
         for f in g["filters"]:
@@ -659,6 +663,8 @@ def get_maximal_psf_width(galaxies, return_full=True, enforce_filter=None):
                         if return_full:
                             psf = psfm.get_psf(f)
                             psf_m = [psf, px_size, psf_fwhm]
+                            psf_i = [g["name"], g["info"]["ZBEST"], f]
+    print(psf_i)
     if psf_m:
         return psf_m
     else:

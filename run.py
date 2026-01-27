@@ -26,6 +26,7 @@ def galaxies_data(
     return_object=False,
     picture_path=None,
     psf_res=None,
+    add_central=0,
     multiprocessing=True,
 ):
     """Main function that runs statmorph computation for an inputted list of
@@ -58,6 +59,11 @@ def galaxies_data(
             In recent versions this input has been suplemented by a variant
             where a tuple is passed, holding (full target PSF, pixel size in
             kpc, PSF fwhm in kpc).
+        add_central (float): Specifies whether an artificial point
+            source emission should be added to the image before statmorph
+            calculations. If 0, no emission is added. If 0<X<1, then
+            emission is added, such that it contributes X fraction of the
+            total source's luminosity.
 
     Returns:
         list: List of either :obj:`stmo.galaxy` or dictionaries based on the
@@ -78,6 +84,7 @@ def galaxies_data(
                     args = (
                         gals[latest],
                         psf_res,
+                        add_central,
                         (latest, len(gals)),
                         picture_path,
                         return_object,
@@ -119,9 +126,11 @@ def galaxies_data(
         return list(galaxies.values())
 
 
-def process_galaxy(galaxy, psf_res, index, p_path, r_object, galaxies, objects):
+def process_galaxy(
+    galaxy, psf_res, add_central, index, p_path, r_object, galaxies, objects
+):
     t0 = time.time()
-    gdata = calculate_stmo(galaxy, psf_res)
+    gdata = calculate_stmo(galaxy, psf_res, add_central)
     galaxies[index[0]] = get_galaxy_data(gdata)
     if r_object:
         objects[index[0]] = gdata
@@ -135,7 +144,7 @@ def process_galaxy(galaxy, psf_res, index, p_path, r_object, galaxies, objects):
     )
 
 
-def calculate_stmo(galaxy, psf_res=None):
+def calculate_stmo(galaxy, psf_res=None, add_central=0):
     """Runs statmorph and returns internal representation of the given
     galaxy.
 
@@ -150,6 +159,11 @@ def calculate_stmo(galaxy, psf_res=None):
         psf_res (float): Parameter noting the final physical size resolution
             to which the frames are to be adjusted before the statmorph
             calculation. Passed into/at creation of :obj:`stmo.galaxy`.
+        add_central (float): Specifies whether an artificial point
+            source emission should be added to the image before statmorph
+            calculations. If 0, no emission is added. If 0<X<1, then
+            emission is added, such that it contributes X fraction of the
+            total source's luminosity.
 
     Returns:
         :obj:`stmo.galaxy`: Internal representation of the galaxy with the
@@ -159,7 +173,15 @@ def calculate_stmo(galaxy, psf_res=None):
     name = galaxy["name"]
     fil_info = galaxy.get("fileInfo")
     filters, fitss = get_fitss(galaxy)
-    gdata = stmo.galaxy(name, info, filters, fitss, psf_res=psf_res, fil_info=fil_info)
+    gdata = stmo.galaxy(
+        name,
+        info,
+        filters,
+        fitss,
+        psf_res=psf_res,
+        fil_info=fil_info,
+        add_central=add_central,
+    )
     return gdata
 
 
@@ -213,7 +235,7 @@ def save_as_json(thing, path):
             ".json" ending.
     """
     fil = open(path, "w")
-    json.dump(thing, fil, indent=4)
+    json.dump(thing, fil, indent=4, cls=custom_encoder)
     fil.close()
 
 
@@ -367,3 +389,18 @@ def get_frame_data(frame, galaxy):
         "_s_rhalf_kpc": float(st.sersic_rhalf * galaxy.pixel_size),
     }
     return data
+
+
+class custom_encoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            return float(obj)
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        if isinstance(obj, np.bool_):
+            return bool(obj)
+        if isinstance(obj, float) and not np.isfinite(obj):
+            return None
+        return super().default(obj)

@@ -36,7 +36,6 @@ import config
 H0 = config.cosm_H0
 Om0 = config.cosm_Om0
 Od0 = config.cosm_Od0
-
 # astropy cosmology
 cosm = LambdaCDM(H0, Om0, Od0)
 
@@ -86,10 +85,16 @@ def get_psf(name, scale=g_scale, angle=None):
         return None
 
 
-def rotate_psf(psf, angle):
+def rotate_psf(psf, angle, keep_dim=True):
     """Rotate psf (counterclockwise) by the specified angle"""
     if angle is not None:
+        shape = psf.shape
         psf = scipy.ndimage.rotate(psf, angle)
+        if keep_dim:
+            nshape = psf.shape
+            xstart = nshape[0] // 2 - shape[0] // 2
+            ystart = nshape[1] // 2 - shape[1] // 2
+            psf = psf[xstart : xstart + shape[0], ystart : ystart + shape[1]]
         psf /= np.sum(psf)
     return psf
 
@@ -257,3 +262,26 @@ def scale_psf(psf, scale_ratio):
         npsf = psf
     npsf /= np.nansum(npsf)
     return npsf
+
+
+def add_arrays(A1, A2, center=None):
+    """Adds `A2` to `A1` such that A2 is centered at `center` coordinates
+    of A1.
+    """
+    if center is None:
+        center = (np.array(A1.shape)).astype(int)
+    A1 = np.copy(A1)
+    dhs = center[0] - A2.shape[0] // 2
+    dhe = -(A1.shape[0] - center[0]) - (-A2.shape[0]) // 2
+    dvs = center[1] - A2.shape[1] // 2
+    dve = -(A1.shape[1] - center[1]) - (-A2.shape[1]) // 2
+    r1s = None if not (v := max(0, dhs)) else v
+    r1e = None if not (v := min(0, dhe)) else v
+    c1s = None if not (v := max(0, dvs)) else v
+    c1e = None if not (v := min(0, dve)) else v
+    r2s = None if not (v := max(0, -dhs)) else v
+    r2e = None if not (v := min(0, -dhe)) else v
+    c2s = None if not (v := max(0, -dvs)) else v
+    c2e = None if not (v := min(0, -dve)) else v
+    A1[r1s:r1e, c1s:c1e] += A2[r2s:r2e, c2s:c2e]
+    return A1

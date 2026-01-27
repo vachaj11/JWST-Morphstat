@@ -30,7 +30,7 @@ plt.rcParams.update(
 )
 
 
-def rem_bad_outliers(data, sig=5, silent = True):
+def rem_bad_outliers(data, sig=5, silent=True):
     """Removes data from the set that are more than n-sigma out.
 
     Finds outliers in data[0] values and removes them (as well as
@@ -269,7 +269,14 @@ def plot_histogram(galaxies, value, nbins=None, pdf=True, filt="avg", axis=None)
 
 
 def plot_hist_comp(
-    gals_list, value, bins=10, filt="avg", pdf=False, joint_bins=False, axis=None
+    gals_list,
+    value,
+    bins=10,
+    filt="avg",
+    pdf=False,
+    joint_bins=False,
+    axis=None,
+    rang=None,
 ):
     """Plots a joint histogram of requested value (for a given filter or
     averaged) for given n sets of galaxies.
@@ -292,7 +299,7 @@ def plot_hist_comp(
         valsn = listn[listn != np.array(None)]
         if type(bins) == float:
             if valsn.any():
-                bins = max(1,round((np.nanmax(valsn)-np.nanmin(valsn))/bins))
+                bins = max(1, round((np.nanmax(valsn) - np.nanmin(valsn)) / bins))
             else:
                 bins = 1
         bins = np.histogram(valsn[np.isfinite(valsn)], bins)[1]
@@ -306,12 +313,15 @@ def plot_hist_comp(
                 valsg.append(g["name"])
         vals = rem_bad_outliers([vals, valsg])[0]
         if type(bins) == float:
-            bins = max(1,round((np.nanmax(vals)-np.nanmin(vals))/bins))
+            bins = max(1, round((np.nanmax(vals) - np.nanmin(vals)) / bins))
         if filt:
             lab = f"filter {filt} ({len(vals)})"
         else:
             lab = f"({len(vals)})"
         # ax.hist(vals, label=lab, density=pdf, bins=bins, histtype="step")
+        if rang is not None and bins is not int:
+            bins = np.sort(bins)
+            bins = bins[:]
         if pdf == True:
             ncount, nbins = np.histogram(vals, density=True, bins=bins)
         elif pdf == "hist":
@@ -320,7 +330,6 @@ def plot_hist_comp(
         else:
             ncount, nbins = np.histogram(vals, density=False, bins=bins)
         ax.stairs(ncount, nbins, label=lab)
-
     if not pdf:
         ax.set_title(f"Histogram comparison of {value}")
     else:
@@ -354,7 +363,15 @@ def plot_smooth_comp(gals_list, value, filt="avg", pdf=False, nsig=25, axis=None
     else:
         sig = nsig
     gaus = lambda x: 1 / (sig * np.sqrt(2 * np.pi)) * np.exp(-((x / sig) ** 2) / 2)
-    x = np.linspace(minx, maxx, num=200)
+    uval = np.array(uval)
+    # x = np.sort(np.concatenate([np.linspace(minx, maxx, num=200),np.random.choice(uval[np.isfinite(uval)], 200)])) if uval.any() else np.linspace(minx, maxx, num=200)
+    x = (
+        np.sort(
+            np.concatenate([np.linspace(minx, maxx, num=200), uval[np.isfinite(uval)]])
+        )
+        if uval.any()
+        else np.linspace(minx, maxx, num=200)
+    )
     for galaxies in gals_list:
         vals = []
         valsg = []
@@ -365,18 +382,23 @@ def plot_smooth_comp(gals_list, value, filt="avg", pdf=False, nsig=25, axis=None
             lab = f"filter {filt} ({len(vals)})"
         else:
             lab = f"({len(vals)})"
-        y = []
         if pdf == True:
             norm = len(vals)
         elif pdf == "hist":
             norm = len(vals) * nsig / (maxx - minx)
         else:
             norm = nsig / (maxx - minx)
-        for i in x:
-            if norm:
-                y.append(sum([gaus(i - c) for c in vals]) / norm)
-            else:
-                y.append(np.nan)
+        if norm:
+            y = []
+            vals = np.array(vals)
+            xM = np.tile(x, (len(vals), 1))
+            vM = np.tile(vals, (len(x), 1)).T
+            M = gaus(xM - vM) / norm
+            y = M.sum(axis=0)
+            # for i in x:
+            #    y.append(sum([gaus(i - c) for c in vals]) / norm)
+        else:
+            y = np.full(x.shape, np.nan)
         ax.plot(x, y, label=lab)
 
     if not pdf:
